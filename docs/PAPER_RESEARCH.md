@@ -40,7 +40,7 @@ change that arithmetic.
 
 ## Start the paper application
 
-From `F:\QuantFlow`:
+From the repository root:
 
 ```powershell
 rtk proxy .venv\Scripts\python.exe -m uvicorn quantflow.main:app --host 127.0.0.1 --port 8000
