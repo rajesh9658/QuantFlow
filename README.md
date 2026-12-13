@@ -1,104 +1,178 @@
 # QuantFlow
 
-Current execution mode: **cash-spot paper research**. The application loads
-`config/paper.india.yaml` with a $200 research account. Live order submission is
-disabled. Historical profitability is unproven; dashboard backtests require a
-real configured dataset and no longer generate example returns automatically.
-See [paper research setup and tax assumptions](docs/PAPER_RESEARCH.md) and the
-[backtest API contract](docs/BACKTEST_API_CONTRACT.md).
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 
-QuantFlow is an async, event-driven quantitative trading, backtesting, and execution framework built with Python 3.12, FastAPI, PostgreSQL, Redis, and a real-time React 18 / Vite 5 trading dashboard.
+QuantFlow is an event-driven Python framework for quantitative research,
+paper/cash-spot execution, reproducible backtesting, and portfolio analytics.
+The React dashboard provides a local view of paper orders, portfolio state,
+strategy activity, risk status, and backtest jobs.
 
----
+> **Safety:** The supported application mode is paper research. Live startup
+> is refused, exchange credentials cannot enable live trading, and no real
+> broker or exchange order is submitted.
 
-## Architecture Overview
+## Development status
 
-- **Backend Composition Root**: `quantflow/main.py` with FastAPI lifespan orchestrating `ExchangeRegistry`, `MarketDataEngine`, `RiskEngine`, `PortfolioEngine`, `PaperExecutionHandler`, `PluginLoader`, and `AsyncIOScheduler`.
-- **Event Bus**: In-memory and Redis stream event buses emitting real-time telemetry (trades, signals, risk status, orderbook ticks).
-- **REST & WebSocket API**: Versioned at `/api/v1` with Prometheus metrics exposition at `/metrics` and authenticated bidirectional WebSocket streams at `/ws/dashboard`.
-- **Trading Dashboard**: React 18, TypeScript, Tailwind CSS, TanStack Query, and Zustand stores with zero hardcoded values, strict reconnect guards, and emergency stop safeguards.
+This repository is an active development preview (`0.1.0`). Core paper,
+backtesting, API, and dashboard components exist, but the project should not
+be considered production-ready or evidence of strategy profitability.
 
----
+| Area | Status |
+|---|---|
+| Paper/cash-spot execution | Implemented |
+| Risk and portfolio accounting | Implemented |
+| Historical backtesting | Implemented |
+| Synthetic market-data demo | Implemented |
+| React dashboard | Implemented |
+| PostgreSQL persistence | Implemented |
+| Redis event integration | Experimental |
+| Live exchange order submission | Unsupported |
+| Hosted SaaS deployment | Planned |
 
-## Getting Started (Local Development)
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[React dashboard] -->|REST / WebSocket| API[FastAPI]
+  API --> PORTFOLIO[Portfolio engine]
+  API --> RISK[Risk engine]
+  API --> PAPER[Paper execution]
+  API --> BACKTEST[Backtest engine]
+  DATA[Historical CSV / synthetic ticks] --> MARKET[Market data / replay]
+  MARKET --> BUS[Event bus]
+  BUS --> STRATEGY[Strategy engine]
+  STRATEGY --> RISK
+  RISK --> PAPER
+  PAPER --> PORTFOLIO
+  PORTFOLIO --> PG[(PostgreSQL)]
+  BUS --> REDIS[(Redis optional)]
+```
+
+The primary application entry point is `quantflow/main.py`. It composes the
+paper portfolio, risk engine, paper execution handler, strategies, analytics,
+and optional synthetic feed. FastAPI routes are in `quantflow/api/routes.py`.
+
+## Quick start
 
 ### Prerequisites
-- Python 3.12+ (or [uv](https://astral.sh/uv))
-- Node.js 20+ & npm
-- Docker Engine & Docker Compose
 
-### 1. Configure Local Environment
+- Python 3.12+
+- Node.js 20+
+- Docker Desktop or Docker Engine with Compose
+
+### Docker
+
 ```bash
 cp .env.example .env
+docker compose up --build
 ```
 
-### 2. Start the Stack (Postgres, Redis, Backend, Frontend)
+- Dashboard: http://localhost:3000
+- API: http://localhost:8000
+- Health: http://localhost:8000/health
+- API docs: http://localhost:8000/docs
+
+Stop the stack:
+
 ```bash
-docker compose up -d --build
+docker compose down
 ```
-- **Trading Dashboard**: [http://localhost:3000](http://localhost:3000)
-- **API & Health**: [http://localhost:8000/health](http://localhost:8000/health)
-- **Prometheus Metrics**: [http://localhost:8000/metrics](http://localhost:8000/metrics)
 
----
+### Native backend
 
-## Running Test Suites
+Windows PowerShell:
 
-### Backend Unit & Integration Tests
+```powershell
+python -m venv .venv
+.\\.venv\\Scripts\\Activate.ps1
+python -m pip install -e ".[dev,exchange]"
+$env:QUANTFLOW_CONFIG_PATH = "config/paper.india.yaml"
+python -m uvicorn quantflow.main:app --reload
+```
+
+Linux/macOS:
+
 ```bash
-# Run locally using uv
-uv run pytest -v
-
-# Or run in isolated Docker test container with PostgreSQL & Redis
-docker compose --profile test run --rm test
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev,exchange]"
+export QUANTFLOW_CONFIG_PATH=config/paper.india.yaml
+python -m uvicorn quantflow.main:app --reload
 ```
 
-### Frontend Vitest & Bundle Build
+### Native dashboard
+
 ```bash
 cd dashboard
-npm run test
+npm ci
+npm run dev
+```
+
+## Configuration
+
+Start from `.env.example`. `.env` is ignored and must not contain real secrets.
+The default paper configuration is `config/paper.india.yaml`; it uses $200
+initial cash, a $20 notional strategy order, explicit risk limits, and no
+automatic market feed.
+
+Set `market_data.source: demo` only to enable clearly labeled synthetic ticks.
+Set `APP_ENV=live` for testing and startup will fail with live execution
+unavailable.
+
+Exchange variables are optional and do not enable live trading in this
+application.
+
+## Testing
+
+```bash
+python -m pytest -q
+```
+
+```bash
+cd dashboard
+npm test
 npm run build
 ```
 
-### Zero Hardcoded Values Verification
-```bash
-# Cross-platform check
-python scripts/check_no_hardcoded.py
+Docker test profile:
 
-# Or in Linux / Git Bash
-bash scripts/check-no-hardcoded.sh
+```bash
+docker compose --profile test run --rm test
 ```
 
----
+## Backtesting
 
-## Manual Production Deployment
+The backtest runner requires a real, timestamped bid/ask dataset. No historical
+profitability is bundled or implied. See the
+[backtest API contract](docs/BACKTEST_API_CONTRACT.md) and
+[paper research notes](docs/PAPER_RESEARCH.md).
 
-These deployment steps currently host the paper research interface. Live
-trading remains disabled in this build.
+## Repository structure
 
-To deploy to your production server:
+```text
+quantflow/       Python backend and paper trading framework
+dashboard/       React and TypeScript dashboard
+tests/           Python tests
+docs/            Architecture and research documentation
+docker/          Container and monitoring configuration
+scripts/         Audit and evaluation utilities
+config/          Application configuration
+```
 
-1. **Copy repository to your production server.**
-2. **Create production configuration:**
-   ```bash
-   cp .env.production.example .env.production
-   nano .env.production
-   ```
-   Provide your:
-   - `DOMAIN`: Host domain name (e.g. `trading.yourdomain.com`)
-   - `POSTGRES_PASSWORD`: Secure database password
-   - `REDIS_PASSWORD`: Secure Redis password
-   - `JWT_SECRET_KEY`: Cryptographically secure secret
-   - Exchange credentials & keys (e.g. `BINANCE_API_KEY`, `BINANCE_API_SECRET`)
-3. **Launch Production Stack with Automatic TLS (Caddy):**
-   ```bash
-   docker compose -f docker-compose.prod.yml up -d --build
-   ```
-4. **Refer to [RUNBOOK.md](file:///f:/QuantFlow/RUNBOOK.md) for operations, secret rotation, and alert response.**
+## Contributing and security
 
----
+- [Contributing guide](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [Support](SUPPORT.md)
+- [Code of conduct](CODE_OF_CONDUCT.md)
 
-## Key Documentation
-- [sprint.md](file:///f:/QuantFlow/sprint.md): Complete Phase A & B Implementation Specifications.
-- [DECISIONS.md](file:///f:/QuantFlow/DECISIONS.md): Architectural decisions and rationale.
-- [RUNBOOK.md](file:///f:/QuantFlow/RUNBOOK.md): Production operations runbook.
+## License
+
+QuantFlow is licensed under the [MIT License](LICENSE).
+
+## Financial risk disclaimer
+
+QuantFlow is research software. It does not provide investment advice, does not
+claim profitable strategies, and does not guarantee availability or execution.
+Paper fills and synthetic results are not evidence of real-market performance.

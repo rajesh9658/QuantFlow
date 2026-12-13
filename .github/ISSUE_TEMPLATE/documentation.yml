@@ -1,0 +1,14 @@
+name: Documentation
+description: Report an unclear or incorrect document
+labels: ["documentation"]
+body:
+  - type: input
+    attributes:
+      label: Document
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Problem or improvement
+    validations:
+      required: true

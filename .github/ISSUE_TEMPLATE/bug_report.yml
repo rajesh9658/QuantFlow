@@ -1,0 +1,24 @@
+name: Bug report
+description: Report a reproducible backend or dashboard defect
+labels: ["bug"]
+body:
+  - type: textarea
+    attributes:
+      label: Description
+      description: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Reproduction
+      description: Include safe commands and synthetic inputs only.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Environment
+      description: OS, Python/Node versions, Docker version.
+  - type: textarea
+    attributes:
+      label: Logs
+      description: Redact credentials, account identifiers, and private data.

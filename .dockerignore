@@ -40,6 +40,9 @@ notebooks/
 go_live/attestation.json
 *.parquet
 *.csv.gz
+*.env
+.env.*
+!.env.example
 
 # --- OS ---
 .DS_Store
